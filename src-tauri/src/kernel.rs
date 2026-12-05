@@ -1274,7 +1274,13 @@ fn validate_target_dir(mode: Mode, home: &Home) -> Option<PathBuf> {
     (mode == Mode::Packaged).then(|| home.target())
 }
 
-/// Run the Rust validation toolchain (`cargo check` then `cargo test`) in the
+/// The cargo subcommands Rust validation runs, pinned by a test. The tests are
+/// only COMPILED (`--no-run`), never executed: a plain `cargo test` would run
+/// model-authored `#[test]` bodies on the owner's machine.
+const VALIDATE_CHECK_SUB: &[&str] = &["check"];
+const VALIDATE_TEST_SUB: &[&str] = &["test", "--no-run"];
+
+/// Run the Rust validation toolchain (`cargo check` then `cargo test --no-run`) in the
 /// worktree's `src-tauri/` dir. A `git worktree add` at HEAD contains the full
 /// repo, so `src-tauri/Cargo.toml` is present. In dev there is no shared
 /// `target/` — the compile is cold (minutes); packaged, the loomhome target is
@@ -1315,7 +1321,7 @@ fn validate_rust(prop: &Proposal, mode: Mode, home: &Home) -> Result<Option<Vali
     // validation (see docs/FOLLOWUPS.md "Validation threat model"); the safety
     // envelope here is compile-validation (cargo check + cargo test --no-run) +
     // human diff-review + the recovery boot, not test EXECUTION.
-    let check_argv = cargo.argv(&["check"]);
+    let check_argv = cargo.argv(VALIDATE_CHECK_SUB);
     let argv: Vec<&str> = check_argv.iter().map(String::as_str).collect();
     let check = run_checked_env(&argv, &cargo_cwd, &prop.worktree, CARGO_CHECK_TIMEOUT, &envs)?;
     if check.code != 0 {
@@ -1326,7 +1332,7 @@ fn validate_rust(prop: &Proposal, mode: Mode, home: &Home) -> Result<Option<Vali
         }));
     }
 
-    let test_argv = cargo.argv(&["test", "--no-run"]);
+    let test_argv = cargo.argv(VALIDATE_TEST_SUB);
     let argv: Vec<&str> = test_argv.iter().map(String::as_str).collect();
     let test = run_checked_env(&argv, &cargo_cwd, &prop.worktree, CARGO_TEST_TIMEOUT, &envs)?;
     if test.code != 0 {
@@ -3461,6 +3467,21 @@ mod tests {
                 "validation checks source and must not demand a built frontend: {v:?}"
             );
         }
+    }
+
+    /// Pins the exact argv validation spawns: tests are compiled, never run.
+    #[test]
+    fn rust_validation_argv_compiles_tests_without_running_them() {
+        let cargo = |n: &str| (n == "cargo").then(|| PathBuf::from("/opt/tools/bin/cargo"));
+        let run = cargo_run(&cargo, None).unwrap();
+        assert_eq!(
+            run.argv(VALIDATE_CHECK_SUB),
+            vec!["/opt/tools/bin/cargo", "check", "--offline"]
+        );
+        assert_eq!(
+            run.argv(VALIDATE_TEST_SUB),
+            vec!["/opt/tools/bin/cargo", "test", "--no-run", "--offline"]
+        );
     }
 
     #[test]
