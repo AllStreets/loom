@@ -2,7 +2,7 @@ name: check
 on: [push, pull_request]
 jobs:
   test:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,6 +23,9 @@ jobs:
       # construction.
       - run: npm run typecheck
       - run: npm test
+      # See the build job: the TTS dylibs must be in place before loom's own build script runs.
+      - run: mkdir -p src-tauri/target/debug/deps
+      - run: cd src-tauri && cargo build -p sherpa-rs-sys
       - run: cd src-tauri && cargo test
 
   # The class of bug round 1 found by hand — deployment target, rpaths, dylib
@@ -31,7 +34,7 @@ jobs:
   # and launch it before calling it shipped", and until now nothing but a
   # human enforced it. This job costs minutes; a hollow .app costs a release.
   build:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       # Full history: `beforeBuildCommand` runs scripts/genome-bundle.mjs,
       # which packs `git bundle create --all` into the binary. A shallow
@@ -53,6 +56,16 @@ jobs:
           key: ${{ runner.os }}-tauri-build-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-tauri-build-
       - run: npm ci
+      # A cold cache (it expires after 7 days unused) exposed two ordering bugs
+      # a warm one hid. sherpa-rs-sys's build script copies its dylibs into
+      # target/<profile>/deps and panics when that directory does not exist
+      # yet; and loom's own build script stages those dylibs into libs/, but
+      # cargo may run it before sherpa-rs-sys's has finished (it is a normal
+      # dependency, not a build dependency), so tauri-build then finds no
+      # libs/libonnxruntime. Making the directories and building sherpa-rs-sys
+      # first puts the dylibs in place before loom's build script looks.
+      - run: mkdir -p src-tauri/target/debug/deps src-tauri/target/release/deps
+      - run: cd src-tauri && cargo build --release -p sherpa-rs-sys
       # `--bundles app` only. The .app is what LOOM swaps, relaunches and
       # reweaves; the .dmg is a delivery wrapper that adds minutes and a
       # flaky hdiutil to a check about the body itself.
