@@ -53,6 +53,11 @@ jobs:
           key: ${{ runner.os }}-tauri-build-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-tauri-build-
       - run: npm ci
+      # sherpa-rs-sys's build script copies its dylibs into target/debug/deps
+      # even on a release build, and fails when that directory does not exist.
+      # A warm cache always had it; a cold one (the cache expires after 7 days
+      # unused) does not, so the build failed on a clean runner.
+      - run: mkdir -p src-tauri/target/debug/deps
       # `--bundles app` only. The .app is what LOOM swaps, relaunches and
       # reweaves; the .dmg is a delivery wrapper that adds minutes and a
       # flaky hdiutil to a check about the body itself.
