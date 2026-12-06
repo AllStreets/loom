@@ -23,6 +23,8 @@ jobs:
       # construction.
       - run: npm run typecheck
       - run: npm test
+      # See the build job: sherpa-rs-sys's build script needs this directory to exist.
+      - run: mkdir -p src-tauri/target/debug/deps
       - run: cd src-tauri && cargo test
 
   # The class of bug round 1 found by hand — deployment target, rpaths, dylib
