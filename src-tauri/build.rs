@@ -93,10 +93,14 @@ const TTS_DYLIBS: &[&str] = &[
 /// `tauri-build` to complain about with its own clearer message.
 #[cfg(target_os = "macos")]
 fn stage_tts_dylibs(manifest_dir: &Path) {
-    // OUT_DIR is <target>/<profile>/build/<pkg>-<hash>/out — three parents up
-    // is the profile dir sherpa-rs-sys copied into.
+    // OUT_DIR sits under <target>/<profile>/build/, but how deep varies with
+    // cargo: `build/<pkg>-<hash>/out` before, `build/<pkg>/<hash>/out` in the
+    // newer layout. A fixed count of parents named `target/<profile>/build`
+    // there, found no dylibs, and failed every clean build. So walk up to the
+    // directory named after the profile, as sherpa-rs-sys itself does.
     let Ok(out) = std::env::var("OUT_DIR") else { return };
-    let Some(profile_dir) = Path::new(&out).ancestors().nth(3) else { return };
+    let Ok(profile) = std::env::var("PROFILE") else { return };
+    let Some(profile_dir) = Path::new(&out).ancestors().skip(1).find(|p| p.ends_with(&profile)) else { return };
     let libs = manifest_dir.join("libs");
     if std::fs::create_dir_all(&libs).is_err() {
         return;
