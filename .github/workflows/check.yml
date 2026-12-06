@@ -2,7 +2,7 @@ name: check
 on: [push, pull_request]
 jobs:
   test:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,7 +31,7 @@ jobs:
   # and launch it before calling it shipped", and until now nothing but a
   # human enforced it. This job costs minutes; a hollow .app costs a release.
   build:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       # Full history: `beforeBuildCommand` runs scripts/genome-bundle.mjs,
       # which packs `git bundle create --all` into the binary. A shallow
