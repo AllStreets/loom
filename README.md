@@ -37,7 +37,7 @@ LOOM can also propose an organ on its own, from a local usage observer and a rul
 
 In dev mode, LOOM can edit its own TypeScript kernel and its own Rust core behind five checks:
 
-1. validation in an isolated git worktree with real `tsc`, `vitest`, `cargo check` and `cargo test`
+1. validation in an isolated git worktree with real `tsc` and `vitest` for TypeScript edits, and `cargo check` and `cargo test --no-run` for Rust edits. Rust tests are compiled but not executed, so a Rust test an edit adds or changes is never run during validation
 2. you approve the diff
 3. the change is committed to source
 4. a recovery boot rolls back an edit that breaks startup
